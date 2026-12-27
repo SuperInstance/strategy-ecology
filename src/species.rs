@@ -40,8 +40,7 @@ impl Species {
 
     /// Returns the intrinsic growth rate (r) for this species.
     ///
-    /// These values are derived from empirical observation of agent populations
-    /// and reflect each species' natural reproduction rate in isolation.
+    /// Illustrative values chosen for this model, not measurements.
     pub fn growth_rate(&self) -> f64 {
         match self {
             Species::Explorer => 1.0,

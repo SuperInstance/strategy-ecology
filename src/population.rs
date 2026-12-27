@@ -15,26 +15,20 @@ pub struct Population {
 }
 
 impl Population {
-    /// Creates a new population from raw species counts.
+    /// Creates a new population from raw species counts
+    /// ([Explorer, Diplomat, Marksman, Climber, Prospector]).
     ///
-    /// # Arguments
-    /// * `counts` — array of 5 values representing counts for
-    ///   [Explorer, Diplomat, Marksman, Climber, Prospector]
-    ///
-    /// # Panics
-    /// Panics if any count is negative.
-    pub fn new(counts: [f64; 5]) -> Self {
-        for (i, &c) in counts.iter().enumerate() {
-            assert!(c >= 0.0, "count for species {} is negative: {}", i, c);
-        }
-        let total = counts.iter().sum();
-        Self { counts, total }
+    /// `None` if a count, or their sum, is negative or not finite.
+    pub fn new(counts: [f64; 5]) -> Option<Self> {
+        let total: f64 = counts.iter().sum();
+        let ok = total.is_finite() && counts.iter().all(|c| c.is_finite() && *c >= 0.0);
+        ok.then_some(Self { counts, total })
     }
 
     /// Creates a uniformly distributed population of the given total size.
     ///
     /// Each species gets `total / 5` individuals.
-    pub fn uniform(total: f64) -> Self {
+    pub fn uniform(total: f64) -> Option<Self> {
         let per_species = total / 5.0;
         Self::new([per_species; 5])
     }
@@ -44,10 +38,10 @@ impl Population {
     /// Distribution roughly follows carrying capacities:
     /// Explorer (30%), Diplomat (25%), Marksman (20%), Climber (22%), Prospector (18%).
     /// Note: these sum to >100%, so they're normalized.
-    pub fn balanced(total: f64) -> Self {
+    pub fn balanced(total: f64) -> Option<Self> {
         let raw = [0.30, 0.25, 0.20, 0.22, 0.18];
         let sum: f64 = raw.iter().sum();
-        let counts: [f64; 5] = raw.map(|r| total * r / sum);
+        let counts: [f64; 5] = raw.map(|r| total * (r / sum));
         Self::new(counts)
     }
 
@@ -153,25 +147,33 @@ impl Population {
             .counts
             .iter()
             .enumerate()
-            .max_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap())
+            .max_by(|(_, a), (_, b)| a.total_cmp(b))
             .map(|(i, _)| i)?;
         Some(Species::all()[max_idx])
     }
 
-    /// Sets the count for a given species.
-    pub fn set_count(&mut self, species: Species, count: f64) {
-        assert!(count >= 0.0, "count must be non-negative");
-        let old = self.counts[species.index()];
-        self.counts[species.index()] = count;
-        self.total += count - old;
+    /// Sets the count for a given species. Returns false, and changes
+    /// nothing, if the new population would not be valid.
+    pub fn set_count(&mut self, species: Species, count: f64) -> bool {
+        let mut counts = self.counts;
+        counts[species.index()] = count;
+        match Self::new(counts) {
+            Some(p) => {
+                *self = p;
+                true
+            }
+            None => false,
+        }
     }
 
     /// Applies a perturbation by multiplying each species count by a factor.
     ///
-    /// Species counts are clamped to zero (no negative populations).
-    pub fn perturb(&self, factors: [f64; 5]) -> Self {
-        let counts: [f64; 5] = std::array::from_fn(|i| (self.counts[i] * factors[i]).max(0.0));
-        Self::new(counts)
+    /// `None` if a factor is negative or not finite, or a result overflows.
+    pub fn perturb(&self, factors: [f64; 5]) -> Option<Self> {
+        if !factors.iter().all(|f| f.is_finite() && *f >= 0.0) {
+            return None;
+        }
+        Self::new(std::array::from_fn(|i| self.counts[i] * factors[i]))
     }
 
     /// Returns true if all species have positive counts.
@@ -182,6 +184,9 @@ impl Population {
 
 impl Default for Population {
     fn default() -> Self {
-        Self::uniform(100.0)
+        Self {
+            counts: [20.0; 5],
+            total: 100.0,
+        }
     }
 }
