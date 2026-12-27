@@ -170,9 +170,7 @@ impl Population {
     ///
     /// Species counts are clamped to zero (no negative populations).
     pub fn perturb(&self, factors: [f64; 5]) -> Self {
-        let counts: [f64; 5] = std::array::from_fn(|i| {
-            (self.counts[i] * factors[i]).max(0.0)
-        });
+        let counts: [f64; 5] = std::array::from_fn(|i| (self.counts[i] * factors[i]).max(0.0));
         Self::new(counts)
     }
 

@@ -76,7 +76,11 @@ fn population_shannon_entropy_dominated() {
     let pop = Population::new([96.0, 1.0, 1.0, 1.0, 1.0]);
     let entropy = pop.shannon_entropy();
     // Should be much lower than max entropy
-    assert!(entropy < 1.0, "entropy should be low for dominated pop: {}", entropy);
+    assert!(
+        entropy < 1.0,
+        "entropy should be low for dominated pop: {}",
+        entropy
+    );
 }
 
 #[test]
@@ -166,7 +170,10 @@ fn lv_convergence_to_equilibrium() {
     let pop = Population::uniform(50.0);
     let eq = lv.compute_equilibrium_default(&pop);
     // All species should still be present at equilibrium
-    assert!(eq.all_species_present(), "species went extinct at equilibrium");
+    assert!(
+        eq.all_species_present(),
+        "species went extinct at equilibrium"
+    );
 }
 
 #[test]
@@ -221,7 +228,11 @@ fn resilience_surviving_species() {
     let lv = LotkaVolterra::default();
     let pop = Population::balanced(50.0);
     let surviving = EcologicalResilience::surviving_species(&pop, &lv, [0.5; 5]);
-    assert!(surviving >= 3, "at least 3 species should survive, got {}", surviving);
+    assert!(
+        surviving >= 3,
+        "at least 3 species should survive, got {}",
+        surviving
+    );
 }
 
 // ─── Cross-domain transfer tests ──────────────────────────────
@@ -254,7 +265,12 @@ fn transfer_species_consistency_is_high() {
     let pop = Population::balanced(50.0);
     for s in Species::all() {
         let consistency = CrossDomainTransfer::species_consistency(&pop, *s);
-        assert!(consistency > 0.5, "{} consistency too low: {}", s, consistency);
+        assert!(
+            consistency > 0.5,
+            "{} consistency too low: {}",
+            s,
+            consistency
+        );
     }
 }
 
@@ -284,5 +300,9 @@ fn keystone_identify_returns_scores() {
 #[test]
 fn population_balanced_totals_correct() {
     let pop = Population::balanced(100.0);
-    assert!((pop.total() - 100.0).abs() < 1e-10, "total = {}", pop.total());
+    assert!(
+        (pop.total() - 100.0).abs() < 1e-10,
+        "total = {}",
+        pop.total()
+    );
 }

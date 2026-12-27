@@ -70,11 +70,7 @@ impl CrossDomainTransfer {
     /// Compares the correlation of species fitness between domains.
     /// High correlation → Neutral transfer (strategies behave similarly).
     /// Low/negative correlation → Positive or Negative transfer.
-    pub fn test_transfer(
-        pop: &Population,
-        domain_a: &Domain,
-        domain_b: &Domain,
-    ) -> TransferResult {
+    pub fn test_transfer(pop: &Population, domain_a: &Domain, domain_b: &Domain) -> TransferResult {
         let fitness_a = Self::domain_fitness(pop, domain_a);
         let fitness_b = Self::domain_fitness(pop, domain_b);
 
