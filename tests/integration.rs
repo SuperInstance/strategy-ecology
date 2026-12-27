@@ -1,5 +1,7 @@
 //! Integration and unit tests for strategy-ecology.
 
+#![allow(clippy::needless_range_loop)]
+
 use strategy_ecology::{
     CrossDomainTransfer, EcologicalResilience, KeystoneEnvironment, LotkaVolterra, Population,
     Species, TransferResult,
