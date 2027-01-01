@@ -1,104 +1,61 @@
 # Strategy Ecology
 
-**Strategy Ecology** models strategy-species dynamics in ternary agent populations using generalized Lotka-Volterra equations — treating competing agent strategies as biological species interacting through predator-prey and competitive relationships.
+**Strategy Ecology** models five strategy species (Explorer, Diplomat, Marksman, Climber, Prospector) competing for shared resources with Lotka-Volterra equations, treating agent strategies as biological species.
+
+The coefficients are chosen for illustration. They are not measured from real agents.
 
 ## Why It Matters
 
-When thousands of agents compete using different strategies (cooperate, defect, explore), their population ratios oscillate over time following ecological dynamics. Understanding these oscillations is critical for: (1) predicting strategy extinction events, (2) designing interventions to maintain diversity, (3) understanding emergence of cooperation. The Lotka-Volterra model, proven in biology for 100+ years, maps directly to agent strategy populations when fitness is defined by pairwise game payoffs.
+When agents compete using different strategies, their population ratios change over time. A model lets you ask which strategies survive a shock, and what happens when the environment changes.
 
 ## How It Works
 
-### Lotka-Volterra for Three Species
+Each species follows competitive Lotka-Volterra dynamics:
 
-The generalized Lotka-Volterra equations for three strategy species (prey=cooperator, predator=defector, omnivore=explorer):
-
-```
-dx/dt = x · (α - β·y)
-dy/dt = -y · (δ - γ·x - ε·z)
-dz/dt = -z · (ζ - 0.02·y)
+```text
+dN_i/dt = r_i · N_i · (1 − Σ_j α_ij · N_j / K_i)
 ```
 
-where:
-- x = cooperator population, y = defector population, z = explorer population
-- α = cooperator growth rate (1.0)
-- β = predation rate (0.1) — defectors exploit cooperators
-- δ = defector death rate (1.5)
-- γ = defector growth from cooperators (0.075)
-- ε = omnivore interaction (0.05)
-- ζ = explorer self-regulation (0.5)
+`K_i` is the species' share of the total resources (`capacity`, 100 by default): 30, 25, 20, 22 and 18. `α_ij` is how hard species `j` presses on species `i`: 1 on the diagonal, 0.2 to 0.35 elsewhere. There is no predation: every pair competes.
 
-### Euler Integration
+Time-stepping is explicit Euler. A step large enough to wipe out a living species is refused. An equilibrium is returned only when the simulation has come to rest. Stability is checked from the eigenvalues of the Jacobian (Routh-Hurwitz).
 
-Time-stepping uses explicit Euler with configurable dt (default 0.01):
+With the default matrix all five species coexist, and they recover from any perturbation that leaves each of them alive. So the resilience index is 1.0 there.
 
-```
-x(t+dt) = x(t) + dt · x(t) · (α - β·y(t))
-```
+## Install
 
-Stability: Euler is first-order accurate. For the default parameters, dt=0.01 provides stable oscillations for >100,000 steps. Step cost: **O(1)** (12 multiplications, 3 additions). Population bounds: clamped to [0, 10⁶] to prevent numerical explosion.
-
-### Species Transfer
-
-Agents can switch strategies (species transfer):
-
-```
-transfer_rate(strategy_A, strategy_B) = f(payoff_difference)
-```
-
-High-performing strategies recruit from low-performing ones. Transfer: **O(S²)** per step for S species (all pairwise transitions).
-
-### Conservation Check
-
-Total agent population should be conserved (minus deaths):
-
-```
-total(t) ≈ total(0) · e^(net_growth_rate · t)
-```
-
-Violations indicate numerical instability or model errors.
-
-### Population Structure
-
-```rust
-pub struct Population {
-    pub cooperators: f64,
-    pub defectors: f64,
-    pub explorers: f64,
-}
+```toml
+[dependencies]
+strategy-ecology = "0.2.0"
 ```
 
 ## Quick Start
 
 ```rust
-use strategy_ecology::{Ecology, LvParams};
+use strategy_ecology::{LotkaVolterra, Population, Species};
 
-let mut eco = Ecology::new(100.0, 20.0, 50.0); // prey, predator, omnivore
-eco.params = LvParams::default();
+let lv = LotkaVolterra::default();
+let start = Population::default(); // 20 of each, 100 in all
 
-for _ in 0..1000 {
-    eco.step();
+let rest = lv.compute_equilibrium_default(&start).expect("came to rest");
+for &s in Species::all() {
+    println!("{s}: {:.1}", rest.count(s));
 }
-
-let [x, y, z] = eco.populations;
-println!("Cooperators: {:.1}, Defectors: {:.1}, Explorers: {:.1}", x, y, z);
+assert!(lv.is_stable(&rest));
 ```
 
 ## API
 
-| Module | Key Types |
-|--------|-----------|
-| `ecology` | `Ecology` — simulation engine with step() and simulate() |
-| `population` | `Population` — species counts and fitness tracking |
-| `species` | `Species` — strategy type and interaction parameters |
-| `transfer` | `TransferMatrix` — strategy switching rates |
+| Type | What it does |
+|------|--------------|
+| `LotkaVolterra` | `step`, `simulate`, `compute_equilibrium`, `is_stable` |
+| `Population` | counts, entropy, Simpson index, perturbation |
+| `Species` | growth rate and carrying-capacity share |
+| `EcologicalResilience` | survival after ten fixed shocks |
+| `KeystoneEnvironment` | species lost when an environment is taken away |
+| `CrossDomainTransfer` | change in mean fitness between weighted domains |
 
-Key parameters: `LvParams { alpha, beta, delta, gamma, epsilon, zeta }`.
-
-## Architecture Notes
-
-Strategy Ecology provides the evolutionary dynamics layer for agent populations in SuperInstance. In γ + η = C, cooperator growth is γ (growth — strategies that benefit the population expand), defector predation is η (avoidance — exploitative strategies are eventually contained), and explorers provide the diversity that prevents ecological collapse. Integrates with `ternary-benchmark` for evolutionary simulation benchmarks and `ternary-adversarial` for robustness testing of evolved strategies.
-
-See [ARCHITECTURE.md](https://github.com/SuperInstance/SuperInstance/blob/main/ARCHITECTURE.md) for population dynamics architecture.
+Calls that cannot give an answer (bad input, no rest point) return `None`.
 
 ## References
 

@@ -1,7 +1,7 @@
 # Future Integration: strategy-ecology
 
 ## Current State
-Models 5 strategy species ecology in ternary agent populations: Explorer (high entropy, broad search), Diplomat (adaptive, mirrors opponent), Marksman (low entropy, high precision), Climber (gradient exploiter), Prospector (sparse high-value seeker). Coexistence, diversity, resilience all proven.
+Models 5 strategy species ecology in ternary agent populations: Explorer (high entropy, broad search), Diplomat (adaptive, mirrors opponent), Marksman (low entropy, high precision), Climber (gradient exploiter), Prospector (sparse high-value seeker). Coexistence holds for the default, chosen coefficients; nothing here is measured from real agents.
 
 ## Integration Opportunities
 

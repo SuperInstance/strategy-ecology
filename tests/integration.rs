@@ -1,5 +1,7 @@
 //! Integration and unit tests for strategy-ecology.
 
+#![allow(clippy::needless_range_loop)]
+
 use strategy_ecology::{
     CrossDomainTransfer, EcologicalResilience, KeystoneEnvironment, LotkaVolterra, Population,
     Species, TransferResult,
@@ -51,7 +53,7 @@ fn species_indices_are_unique() {
 
 #[test]
 fn population_uniform_distribution() {
-    let pop = Population::uniform(100.0);
+    let pop = Population::uniform(100.0).unwrap();
     for s in Species::all() {
         let diff = (pop.count(*s) - 20.0).abs();
         assert!(diff < 1e-10, "{}: {}", s, diff);
@@ -60,7 +62,7 @@ fn population_uniform_distribution() {
 
 #[test]
 fn population_shannon_entropy_uniform() {
-    let pop = Population::uniform(100.0);
+    let pop = Population::uniform(100.0).unwrap();
     let entropy = pop.shannon_entropy();
     let expected = (5.0_f64).log2();
     assert!(
@@ -73,22 +75,26 @@ fn population_shannon_entropy_uniform() {
 
 #[test]
 fn population_shannon_entropy_dominated() {
-    let pop = Population::new([96.0, 1.0, 1.0, 1.0, 1.0]);
+    let pop = Population::new([96.0, 1.0, 1.0, 1.0, 1.0]).unwrap();
     let entropy = pop.shannon_entropy();
     // Should be much lower than max entropy
-    assert!(entropy < 1.0, "entropy should be low for dominated pop: {}", entropy);
+    assert!(
+        entropy < 1.0,
+        "entropy should be low for dominated pop: {}",
+        entropy
+    );
 }
 
 #[test]
 fn population_normalized_entropy_range() {
-    let pop = Population::uniform(100.0);
+    let pop = Population::uniform(100.0).unwrap();
     let norm = pop.normalized_entropy();
     assert!((norm - 1.0).abs() < 1e-10);
 }
 
 #[test]
 fn population_simpson_index_uniform() {
-    let pop = Population::uniform(100.0);
+    let pop = Population::uniform(100.0).unwrap();
     let simpson = pop.simpson_index();
     // For uniform: 1 - 5*(1/5)^2 = 1 - 1/5 = 0.8
     assert!((simpson - 0.8).abs() < 1e-10, "simpson = {}", simpson);
@@ -96,40 +102,40 @@ fn population_simpson_index_uniform() {
 
 #[test]
 fn population_species_richness_full() {
-    let pop = Population::uniform(100.0);
+    let pop = Population::uniform(100.0).unwrap();
     assert_eq!(pop.species_richness(), 5);
 }
 
 #[test]
 fn population_species_richness_partial() {
-    let pop = Population::new([10.0, 0.0, 10.0, 0.0, 10.0]);
+    let pop = Population::new([10.0, 0.0, 10.0, 0.0, 10.0]).unwrap();
     assert_eq!(pop.species_richness(), 3);
 }
 
 #[test]
 fn population_dominant_species() {
-    let pop = Population::new([50.0, 10.0, 10.0, 10.0, 10.0]);
+    let pop = Population::new([50.0, 10.0, 10.0, 10.0, 10.0]).unwrap();
     assert_eq!(pop.dominant_species(), Some(Species::Explorer));
 }
 
 #[test]
 fn population_dominant_species_empty() {
-    let pop = Population::new([0.0, 0.0, 0.0, 0.0, 0.0]);
+    let pop = Population::new([0.0, 0.0, 0.0, 0.0, 0.0]).unwrap();
     assert_eq!(pop.dominant_species(), None);
 }
 
 #[test]
 fn population_perturb() {
-    let pop = Population::uniform(100.0);
-    let perturbed = pop.perturb([2.0, 1.0, 1.0, 1.0, 1.0]);
+    let pop = Population::uniform(100.0).unwrap();
+    let perturbed = pop.perturb([2.0, 1.0, 1.0, 1.0, 1.0]).unwrap();
     assert!((perturbed.count(Species::Explorer) - 40.0).abs() < 1e-10);
 }
 
 #[test]
 fn population_all_species_present() {
-    let pop = Population::uniform(100.0);
+    let pop = Population::uniform(100.0).unwrap();
     assert!(pop.all_species_present());
-    let partial = Population::new([10.0, 0.0, 10.0, 10.0, 10.0]);
+    let partial = Population::new([10.0, 0.0, 10.0, 10.0, 10.0]).unwrap();
     assert!(!partial.all_species_present());
 }
 
@@ -147,8 +153,8 @@ fn lv_default_matrix_diagonal_is_one() {
 #[test]
 fn lv_growth_rates_at_equilibrium_near_zero() {
     let lv = LotkaVolterra::default();
-    let pop = Population::balanced(50.0);
-    let eq = lv.compute_equilibrium_default(&pop);
+    let pop = Population::balanced(50.0).unwrap();
+    let eq = lv.compute_equilibrium_default(&pop).unwrap();
     let rates = lv.growth_rates(&eq);
     for (i, &r) in rates.iter().enumerate() {
         assert!(
@@ -163,25 +169,28 @@ fn lv_growth_rates_at_equilibrium_near_zero() {
 #[test]
 fn lv_convergence_to_equilibrium() {
     let lv = LotkaVolterra::default();
-    let pop = Population::uniform(50.0);
-    let eq = lv.compute_equilibrium_default(&pop);
+    let pop = Population::uniform(50.0).unwrap();
+    let eq = lv.compute_equilibrium_default(&pop).unwrap();
     // All species should still be present at equilibrium
-    assert!(eq.all_species_present(), "species went extinct at equilibrium");
+    assert!(
+        eq.all_species_present(),
+        "species went extinct at equilibrium"
+    );
 }
 
 #[test]
 fn lv_stability_check() {
     let lv = LotkaVolterra::default();
-    let pop = Population::balanced(50.0);
-    let eq = lv.compute_equilibrium_default(&pop);
+    let pop = Population::balanced(50.0).unwrap();
+    let eq = lv.compute_equilibrium_default(&pop).unwrap();
     assert!(lv.is_stable(&eq), "equilibrium should be stable");
 }
 
 #[test]
 fn lv_simulation_preserves_total_bounded() {
     let lv = LotkaVolterra::default();
-    let pop = Population::balanced(100.0);
-    let result = lv.simulate(&pop, 0.01, 1000);
+    let pop = Population::balanced(100.0).unwrap();
+    let result = lv.simulate(&pop, 0.01, 1000).unwrap();
     // Population shouldn't explode
     assert!(
         result.total() < 1000.0,
@@ -195,7 +204,7 @@ fn lv_simulation_preserves_total_bounded() {
 #[test]
 fn resilience_index_high_for_default() {
     let lv = LotkaVolterra::default();
-    let pop = Population::balanced(50.0);
+    let pop = Population::balanced(50.0).unwrap();
     let resilience = EcologicalResilience::resilience_index(&pop, &lv);
     assert!(
         resilience >= 0.9,
@@ -207,29 +216,29 @@ fn resilience_index_high_for_default() {
 #[test]
 fn resilience_test_perturbation() {
     let lv = LotkaVolterra::default();
-    let pop = Population::balanced(50.0);
+    let pop = Population::balanced(50.0).unwrap();
     // Mild perturbation should be survivable
-    assert!(EcologicalResilience::test_perturbation(
-        &pop,
-        &lv,
-        [0.5, 0.5, 0.5, 0.5, 0.5]
-    ));
+    assert!(EcologicalResilience::test_perturbation(&pop, &lv, [0.5, 0.5, 0.5, 0.5, 0.5]).unwrap());
 }
 
 #[test]
 fn resilience_surviving_species() {
     let lv = LotkaVolterra::default();
-    let pop = Population::balanced(50.0);
-    let surviving = EcologicalResilience::surviving_species(&pop, &lv, [0.5; 5]);
-    assert!(surviving >= 3, "at least 3 species should survive, got {}", surviving);
+    let pop = Population::balanced(50.0).unwrap();
+    let surviving = EcologicalResilience::surviving_species(&pop, &lv, [0.5; 5]).unwrap();
+    assert!(
+        surviving >= 3,
+        "at least 3 species should survive, got {}",
+        surviving
+    );
 }
 
 // ─── Cross-domain transfer tests ──────────────────────────────
 
 #[test]
 fn transfer_full_battery_is_neutral() {
-    let pop = Population::balanced(50.0);
-    let result = CrossDomainTransfer::full_battery(&pop);
+    let pop = Population::balanced(50.0).unwrap();
+    let result = CrossDomainTransfer::full_battery(&pop).unwrap();
     assert_eq!(result, TransferResult::Neutral);
 }
 
@@ -242,7 +251,7 @@ fn transfer_result_display() {
 
 #[test]
 fn transfer_domain_fitness_sums_to_one() {
-    let pop = Population::uniform(100.0);
+    let pop = Population::uniform(100.0).unwrap();
     let domain = [1.0, 1.5, 0.5, 1.2, 0.8];
     let fitness = CrossDomainTransfer::domain_fitness(&pop, &domain);
     let sum: f64 = fitness.iter().sum();
@@ -251,10 +260,15 @@ fn transfer_domain_fitness_sums_to_one() {
 
 #[test]
 fn transfer_species_consistency_is_high() {
-    let pop = Population::balanced(50.0);
+    let pop = Population::balanced(50.0).unwrap();
     for s in Species::all() {
         let consistency = CrossDomainTransfer::species_consistency(&pop, *s);
-        assert!(consistency > 0.5, "{} consistency too low: {}", s, consistency);
+        assert!(
+            consistency > 0.5,
+            "{} consistency too low: {}",
+            s,
+            consistency
+        );
     }
 }
 
@@ -269,9 +283,9 @@ fn keystone_standard_environments_count() {
 #[test]
 fn keystone_identify_returns_scores() {
     let lv = LotkaVolterra::default();
-    let pop = Population::balanced(50.0);
+    let pop = Population::balanced(50.0).unwrap();
     let envs = KeystoneEnvironment::standard_environments();
-    let scores = KeystoneEnvironment::identify_keystones(&envs, &pop, &lv);
+    let scores = KeystoneEnvironment::identify_keystones(&envs, &pop, &lv).unwrap();
     assert_eq!(scores.len(), 6);
     // Scores should be sorted descending
     for i in 1..scores.len() {
@@ -283,6 +297,10 @@ fn keystone_identify_returns_scores() {
 
 #[test]
 fn population_balanced_totals_correct() {
-    let pop = Population::balanced(100.0);
-    assert!((pop.total() - 100.0).abs() < 1e-10, "total = {}", pop.total());
+    let pop = Population::balanced(100.0).unwrap();
+    assert!(
+        (pop.total() - 100.0).abs() < 1e-10,
+        "total = {}",
+        pop.total()
+    );
 }

@@ -29,9 +29,8 @@ pub type Domain = [f64; 5];
 
 /// Tests whether strategy species transfer across domains.
 ///
-/// Based on the research finding that the five strategy species are
-/// domain-agnostic: their relative fitness does not depend on the
-/// specific task domain, yielding a NEUTRAL transfer result.
+/// The domain weights are illustrative values, not measurements, so a result
+/// here says something about those weights and nothing about real agents.
 pub struct CrossDomainTransfer;
 
 impl CrossDomainTransfer {
@@ -65,46 +64,46 @@ impl CrossDomainTransfer {
         fitness
     }
 
-    /// Tests transfer between two domains.
+    /// Compares the population's mean fitness (each species' share times the
+    /// domain's weight) in the two domains. A change of more than 5% from
+    /// `domain_a` to `domain_b` is Positive or Negative, otherwise Neutral.
     ///
-    /// Compares the correlation of species fitness between domains.
-    /// High correlation → Neutral transfer (strategies behave similarly).
-    /// Low/negative correlation → Positive or Negative transfer.
+    /// `None` for an empty population, a negative or non-finite weight, or
+    /// zero fitness in `domain_a`.
     pub fn test_transfer(
         pop: &Population,
         domain_a: &Domain,
         domain_b: &Domain,
-    ) -> TransferResult {
-        let fitness_a = Self::domain_fitness(pop, domain_a);
-        let fitness_b = Self::domain_fitness(pop, domain_b);
-
-        // Compute Pearson correlation
-        let correlation = Self::pearson_correlation(&fitness_a, &fitness_b);
-
-        // Thresholds for transfer classification
-        if correlation > 0.8 {
-            TransferResult::Neutral
-        } else if correlation > 0.3 {
-            TransferResult::Neutral // Weak positive still counts as neutral for strategy species
-        } else if correlation < -0.3 {
+    ) -> Option<TransferResult> {
+        let mean = |d: &Domain| {
+            let valid = d.iter().all(|w| w.is_finite() && *w >= 0.0);
+            let sum: f64 = (0..5).map(|i| pop.fraction(Species::all()[i]) * d[i]).sum();
+            (valid && sum.is_finite() && pop.total() > 0.0).then_some(sum)
+        };
+        let (a, b) = (mean(domain_a)?, mean(domain_b)?);
+        if a <= 0.0 {
+            return None;
+        }
+        let change = b / a - 1.0;
+        Some(if change > 0.05 {
+            TransferResult::Positive
+        } else if change < -0.05 {
             TransferResult::Negative
         } else {
-            TransferResult::Positive
-        }
+            TransferResult::Neutral
+        })
     }
 
-    /// Runs the full cross-domain transfer battery.
-    ///
-    /// Tests all pairs of standard domains and returns the most common result.
-    /// Expected result: NEUTRAL (strategies are domain-agnostic).
-    pub fn full_battery(pop: &Population) -> TransferResult {
+    /// Runs [`Self::test_transfer`] on every pair of standard domains, in list
+    /// order, and returns the most common result (ties go to Neutral, then
+    /// Positive). `None` for an empty population.
+    pub fn full_battery(pop: &Population) -> Option<TransferResult> {
         let domains = Self::standard_domains();
         let mut counts = [0usize; 3]; // [Positive, Negative, Neutral]
 
         for i in 0..domains.len() {
             for j in (i + 1)..domains.len() {
-                let result = Self::test_transfer(pop, &domains[i].1, &domains[j].1);
-                match result {
+                match Self::test_transfer(pop, &domains[i].1, &domains[j].1)? {
                     TransferResult::Positive => counts[0] += 1,
                     TransferResult::Negative => counts[1] += 1,
                     TransferResult::Neutral => counts[2] += 1,
@@ -113,39 +112,13 @@ impl CrossDomainTransfer {
         }
 
         // Return the majority result
-        if counts[2] >= counts[0] && counts[2] >= counts[1] {
+        Some(if counts[2] >= counts[0] && counts[2] >= counts[1] {
             TransferResult::Neutral
         } else if counts[0] >= counts[1] {
             TransferResult::Positive
         } else {
             TransferResult::Negative
-        }
-    }
-
-    /// Computes Pearson correlation coefficient between two vectors.
-    fn pearson_correlation(a: &[f64; 5], b: &[f64; 5]) -> f64 {
-        let n = 5.0_f64;
-        let mean_a: f64 = a.iter().sum::<f64>() / n;
-        let mean_b: f64 = b.iter().sum::<f64>() / n;
-
-        let mut cov = 0.0;
-        let mut var_a = 0.0;
-        let mut var_b = 0.0;
-
-        for i in 0..5 {
-            let da = a[i] - mean_a;
-            let db = b[i] - mean_b;
-            cov += da * db;
-            var_a += da * da;
-            var_b += db * db;
-        }
-
-        let denom = (var_a * var_b).sqrt();
-        if denom == 0.0 {
-            0.0
-        } else {
-            cov / denom
-        }
+        })
     }
 
     /// Tests transfer for a single species across domains.
@@ -173,7 +146,7 @@ impl CrossDomainTransfer {
         // Normalize: std_dev of uniform distribution over 5 species = ~0.0
         // Consistency = 1 - coefficient_of_variation
         if mean == 0.0 {
-            0.0
+            f64::NAN
         } else {
             (1.0_f64 - std_dev / mean).max(0.0_f64)
         }
